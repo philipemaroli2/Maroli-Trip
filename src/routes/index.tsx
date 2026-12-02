@@ -110,8 +110,12 @@ function Access(): ReactElement {
     try {
       const result = await unlock({ data: { code, remember } });
       if (result.ok) {
-        setCode("");
-        await client.invalidateQueries({ queryKey: ["trip"] });
+        const trip = await client.fetchQuery({ ...tripQuery, staleTime: 0 });
+        if (trip === null) {
+          setError("O navegador não manteve o acesso. Atualize a página e tente novamente.");
+        } else {
+          setCode("");
+        }
       } else {
         setError(result.message);
       }

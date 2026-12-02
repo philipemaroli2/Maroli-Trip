@@ -1,5 +1,6 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { useSession as getEncryptedSession } from "@tanstack/react-start/server";
+import { gateCookieOptions } from "./gate-cookie";
 
 export function gateSession(): Promise<
   Awaited<
@@ -26,7 +27,7 @@ export function gateSession(): Promise<
     password,
     name: "arraial-gate",
     maxAge: 60 * 60 * 24 * 30,
-    cookie: { httpOnly: true, secure: true, sameSite: "lax", path: "/" },
+    cookie: gateCookieOptions(),
   });
 }
 export function passwordMatches(input: string, expected: string): boolean {

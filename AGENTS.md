@@ -58,3 +58,4 @@ them unused.
 - Keep activities, expenses and packing items as separate records, with revision-checked updates to prevent silent overwrites between devices.
 - Refresh private trip queries every three seconds while the page is visible; encrypted-session access remains server-only and no private rows are exposed through public realtime channels.
 - Store the activity's nested menu and departure checklist with its row so each edit has one revision-checked write.
+- Use Secure, HttpOnly, SameSite=None, partitioned gate cookies so the encrypted session works in cross-site preview frames without becoming accessible to JavaScript.
