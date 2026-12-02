@@ -410,16 +410,16 @@ function Dashboard({ data }: { data: TripData }): ReactElement {
             <h2>
               Arraial d’Ajuda<span>Bahia, Brasil</span>
             </h2>
-            <div className="destination-details">
-              <span>
-                <Car />
-                Cachoeiro de Itapemirim → Arraial
-              </span>
-              <span>
-                <BedDouble />
-                Villa Sunset
-              </span>
-            </div>
+          </div>
+          <div className="destination-details">
+            <span>
+              <Car />
+              Cachoeiro de Itapemirim → Arraial
+            </span>
+            <span>
+              <BedDouble />
+              Villa Sunset
+            </span>
           </div>
           <div className="destination-tag">
             <Heart />
