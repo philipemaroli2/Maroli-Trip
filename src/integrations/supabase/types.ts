@@ -21,6 +21,7 @@ export type Database = {
           completed: boolean
           day: string
           end_time: string
+          estimated_cost: number
           id: string
           location: string
           menu: NonNullable<Json>
@@ -41,6 +42,7 @@ export type Database = {
           completed?: boolean
           day: string
           end_time?: string
+          estimated_cost?: number
           id: string
           location?: string
           menu?: NonNullable<Json>
@@ -60,6 +62,7 @@ export type Database = {
           completed?: boolean
           day?: string
           end_time?: string
+          estimated_cost?: number
           id?: string
           location?: string
           menu?: NonNullable<Json>
@@ -91,6 +94,7 @@ export type Database = {
           day: string
           description: string
           id: string
+          notes: string
           paid: boolean
           planned: number
           revision: number
@@ -104,6 +108,7 @@ export type Database = {
           day?: string
           description: string
           id: string
+          notes?: string
           paid?: boolean
           planned?: number
           revision?: number
@@ -116,6 +121,7 @@ export type Database = {
           day?: string
           description?: string
           id?: string
+          notes?: string
           paid?: boolean
           planned?: number
           revision?: number
@@ -142,7 +148,10 @@ export type Database = {
         Row: {
           category: string
           checked: boolean
+          deadline: string
           id: string
+          notes: string
+          responsible: string
           revision: number
           title: string
           trip_id: string
@@ -151,7 +160,10 @@ export type Database = {
         Insert: {
           category: string
           checked?: boolean
+          deadline?: string
           id: string
+          notes?: string
+          responsible?: string
           revision?: number
           title: string
           trip_id: string
@@ -159,7 +171,10 @@ export type Database = {
         Update: {
           category?: string
           checked?: boolean
+          deadline?: string
           id?: string
+          notes?: string
+          responsible?: string
           revision?: number
           title?: string
           trip_id?: string
@@ -176,26 +191,38 @@ export type Database = {
       }
       trips: {
         Row: {
+          budgets: NonNullable<Json>
+          destination: string
           end_date: string
           id: string
           revision: number
           start_date: string
           started: boolean
+          title: string
+          travelers: NonNullable<Json>
         }
         ComputedFields: never
         Insert: {
+          budgets?: NonNullable<Json>
+          destination?: string
           end_date: string
           id: string
           revision?: number
           start_date: string
           started?: boolean
+          title?: string
+          travelers?: NonNullable<Json>
         }
         Update: {
+          budgets?: NonNullable<Json>
+          destination?: string
           end_date?: string
           id?: string
           revision?: number
           start_date?: string
           started?: boolean
+          title?: string
+          travelers?: NonNullable<Json>
         }
         Relationships: []
       }

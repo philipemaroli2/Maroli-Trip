@@ -12,6 +12,7 @@ export const activityCategories = [
   "Praia",
   "Restaurante / Alimentação",
   "Deslocamento",
+  "Transporte",
   "Hospedagem",
   "Outro",
 ];
@@ -23,7 +24,18 @@ export const expenseCategories = [
   "Compras",
   "Outros",
 ];
-export const packingCategories = ["Documentos", "Roupas de Praia", "Eletrônicos", "Farmácia"];
+export const packingCategories = [
+  "Documentos",
+  "Reservas",
+  "Finanças",
+  "Saúde",
+  "Tecnologia",
+  "Bagagem",
+  "Dia da viagem",
+  "Roupas de Praia",
+  "Eletrônicos",
+  "Farmácia",
+];
 export const checkSchema = z.object({
   id: z.string(),
   title: z.string().min(1).max(300),
@@ -58,6 +70,7 @@ export const activitySchema = z.object({
   menu: z.array(menuSchema).max(200),
   checklist: z.array(checkSchema).max(200),
   completed: z.boolean(),
+  estimated_cost: money.default(0),
 });
 export const expenseSchema = z.object({
   ...base,
@@ -68,12 +81,16 @@ export const expenseSchema = z.object({
   planned: money,
   actual: money,
   paid: z.boolean(),
+  notes: z.string().max(10_000).default(""),
 });
 export const packingSchema = z.object({
   ...base,
   title: z.string().min(1).max(300),
   category: z.string().min(1),
   checked: z.boolean(),
+  responsible: z.string().max(300).default(""),
+  deadline: z.union([date, z.literal("")]).default(""),
+  notes: z.string().max(3000).default(""),
 });
 export const tripSchema = z
   .object({
@@ -82,6 +99,10 @@ export const tripSchema = z
     end_date: date,
     started: z.boolean(),
     revision: z.number().int().min(0),
+    title: z.string().max(300).default(""),
+    destination: z.string().max(300).default(""),
+    travelers: z.array(z.string().min(1).max(300)).max(20).default([]),
+    budgets: z.record(z.string().min(1).max(100), money).default({}),
   })
   .refine(
     (value) =>
@@ -133,6 +154,21 @@ export function financeTotals(expenses: Array<Expense>): FinanceTotals {
   const actual = expenses.reduce((sum, item) => sum + item.actual, 0);
   return { planned, actual, balance: planned - actual };
 }
+export function budgetTotal(budgets: Trip["budgets"]): number {
+  return Math.round(Object.values(budgets).reduce((sum, value) => sum + value, 0) * 100) / 100;
+}
+export function paymentRemaining(expense: Pick<Expense, "planned" | "actual">): number {
+  return Math.max(0, Math.round((expense.planned - expense.actual) * 100) / 100);
+}
+export function paymentStatus(expense: Pick<Expense, "planned" | "actual" | "paid">): string {
+  if (expense.actual > 0 && paymentRemaining(expense) === 0) {
+    return "Pago";
+  }
+  if (expense.actual > 0) {
+    return "Parcialmente pago";
+  }
+  return expense.paid ? "Pago" : "Pendente";
+}
 export function currency(value: number): string {
   return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(value);
 }
@@ -169,6 +205,7 @@ export function blankActivity(day: string): Activity {
     menu: [],
     checklist: [],
     completed: false,
+    estimated_cost: 0,
   };
 }
 export function blankExpense(day = ""): Expense {
@@ -183,5 +220,6 @@ export function blankExpense(day = ""): Expense {
     planned: 0,
     actual: 0,
     paid: false,
+    notes: "",
   };
 }

@@ -13,6 +13,9 @@ import {
   currency,
   getDays,
   dayLabel,
+  blankExpense,
+  paymentRemaining,
+  paymentStatus,
 } from "@/lib/trip-model";
 import type { Activity, Expense, PackingItem, Trip, SaveInput } from "@/lib/trip-model";
 
@@ -93,8 +96,40 @@ export function ActivityEditor({
   remove,
   close,
   busy,
-}: EditorProps & { activity: Activity; trip: Trip }): ReactElement {
+  expenses,
+  editPayment,
+}: EditorProps & {
+  activity: Activity;
+  trip: Trip;
+  expenses: Array<Expense>;
+  editPayment: (expense: Expense) => void;
+}): ReactElement {
   const [row, setRow] = useState(activity);
+  const payments = expenses.filter((expense) => expense.activity_id === activity.id);
+  async function openPayment(expense?: Expense): Promise<void> {
+    if (!(await save({ kind: "activity", row }))) {
+      return;
+    }
+    const category =
+      row.category === "Restaurante / Alimentação"
+        ? "Alimentação"
+        : row.category === "Passeio" || row.category === "Praia"
+          ? "Passeios"
+          : row.category === "Deslocamento" || row.category === "Transporte"
+            ? "Transporte"
+            : row.category === "Hospedagem"
+              ? "Hospedagem"
+              : "Outros";
+    editPayment(
+      expense ?? {
+        ...blankExpense(row.day),
+        activity_id: row.id,
+        description: `${row.title} — ${row.location}`,
+        category,
+        planned: row.estimated_cost,
+      },
+    );
+  }
   async function submit(): Promise<void> {
     if (await save({ kind: "activity", row })) {
       close();
@@ -190,7 +225,7 @@ export function ActivityEditor({
         <SelectField
           label="Status da reserva"
           value={row.reservation_status}
-          options={["Não precisa", "Pendente", "Confirmado"]}
+          options={["Não precisa", "Planejado", "Pendente", "Confirmado"]}
           onChange={(reservation_status) => {
             setRow({ ...row, reservation_status });
           }}
@@ -203,6 +238,54 @@ export function ActivityEditor({
             }}
           />
         </Field>
+        <Field label="Custo estimado (R$)">
+          <Input
+            type="number"
+            min="0"
+            step="0.01"
+            value={row.estimated_cost}
+            onChange={(event) => {
+              setRow({ ...row, estimated_cost: Number(event.target.value) });
+            }}
+          />
+        </Field>
+        {row.reservation_required && (
+          <section className="editor-section">
+            <h3>Pagamento da reserva</h3>
+            {payments.map((expense) => (
+              <div key={expense.id} className="min-w-0">
+                <p className="text-sm font-medium">{expense.description}</p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Já pago: {currency(expense.actual)} · Falta pagar:{" "}
+                  {currency(paymentRemaining(expense))}
+                </p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={busy}
+                  className="mt-3"
+                  onClick={() => {
+                    void openPayment(expense);
+                  }}
+                >
+                  Atualizar pagamento
+                </Button>
+              </div>
+            ))}
+            {payments.length === 0 && (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={busy}
+                onClick={() => {
+                  void openPayment();
+                }}
+              >
+                Registrar pagamento
+              </Button>
+            )}
+          </section>
+        )}
         <Field label="Observações">
           <Textarea
             value={row.notes}
@@ -483,7 +566,7 @@ export function ExpenseEditor({
               }}
             />
           </Field>
-          <Field label="Valor realizado (R$)">
+          <Field label="Valor já pago / realizado (R$)">
             <Input
               type="number"
               min="0"
@@ -491,21 +574,39 @@ export function ExpenseEditor({
               required
               value={row.actual}
               onChange={(event) => {
-                setRow({ ...row, actual: Number(event.target.value) });
+                const actual = Number(event.target.value);
+                setRow({ ...row, actual, paid: actual > 0 && actual >= row.planned });
               }}
             />
           </Field>
         </div>
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-t pt-3">
+          <span className="text-sm text-muted-foreground">Falta pagar</span>
+          <strong className="text-primary">{currency(paymentRemaining(row))}</strong>
+        </div>
+        <p className="text-xs text-muted-foreground">{paymentStatus(row)}</p>
         <label className="check-line">
           <input
             type="checkbox"
             checked={row.paid}
             onChange={(event) => {
-              setRow({ ...row, paid: event.target.checked });
+              setRow({
+                ...row,
+                paid: event.target.checked,
+                actual: event.target.checked ? Math.max(row.planned, row.actual) : row.actual,
+              });
             }}
           />
-          Pago
+          Totalmente pago
         </label>
+        <Field label="Observações do gasto">
+          <Textarea
+            value={row.notes}
+            onChange={(event) => {
+              setRow({ ...row, notes: event.target.value });
+            }}
+          />
+        </Field>
         {row.activity_id !== null && (
           <p className="text-sm text-muted-foreground">Vinculado a uma atividade do roteiro</p>
         )}
@@ -547,7 +648,7 @@ export function PackingEditor({
 }: EditorProps & { item: PackingItem }): ReactElement {
   const [row, setRow] = useState(item);
   return (
-    <EditorShell title="Item da mala" close={close}>
+    <EditorShell title="Item do checklist" close={close}>
       <form
         className="editor-form"
         onSubmit={(event) => {
@@ -577,6 +678,33 @@ export function PackingEditor({
             setRow({ ...row, category });
           }}
         />
+        <div className="form-grid">
+          <Field label="Responsável">
+            <Input
+              value={row.responsible}
+              onChange={(event) => {
+                setRow({ ...row, responsible: event.target.value });
+              }}
+            />
+          </Field>
+          <Field label="Prazo">
+            <Input
+              type="date"
+              value={row.deadline}
+              onChange={(event) => {
+                setRow({ ...row, deadline: event.target.value });
+              }}
+            />
+          </Field>
+        </div>
+        <Field label="Observações">
+          <Textarea
+            value={row.notes}
+            onChange={(event) => {
+              setRow({ ...row, notes: event.target.value });
+            }}
+          />
+        </Field>
         <div className="editor-footer">
           {item.title !== "" && (
             <Button
@@ -633,6 +761,36 @@ export function SettingsEditor({
           });
         }}
       >
+        <Field label="Título da viagem">
+          <Input
+            value={row.title}
+            onChange={(event) => {
+              setRow({ ...row, title: event.target.value });
+            }}
+          />
+        </Field>
+        <Field label="Destino">
+          <Input
+            value={row.destination}
+            onChange={(event) => {
+              setRow({ ...row, destination: event.target.value });
+            }}
+          />
+        </Field>
+        <Field label="Viajantes">
+          <Input
+            value={row.travelers.join(", ")}
+            onChange={(event) => {
+              setRow({
+                ...row,
+                travelers: event.target.value
+                  .split(",")
+                  .map((value) => value.trim())
+                  .filter((value) => value !== ""),
+              });
+            }}
+          />
+        </Field>
         <div className="form-grid">
           <Field label="Data de início">
             <Input
@@ -669,6 +827,27 @@ export function SettingsEditor({
         <p className="text-sm text-muted-foreground">
           Atividades fora do período continuam salvas e reaparecem ao ampliar as datas.
         </p>
+        <section className="editor-section">
+          <h3>Orçamento por categoria</h3>
+          <div className="form-grid">
+            {expenseCategories.map((category) => (
+              <Field key={category} label={`${category} (R$)`}>
+                <Input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={row.budgets[category] ?? 0}
+                  onChange={(event) => {
+                    setRow({
+                      ...row,
+                      budgets: { ...row.budgets, [category]: Number(event.target.value) },
+                    });
+                  }}
+                />
+              </Field>
+            ))}
+          </div>
+        </section>
         <Button type="button" variant="outline" onClick={backup}>
           Exportar backup (JSON)
         </Button>

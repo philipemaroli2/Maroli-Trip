@@ -49,6 +49,9 @@ import {
   getDays,
   chosenTotal,
   financeTotals,
+  budgetTotal,
+  paymentRemaining,
+  paymentStatus,
   todayInBahia,
   expenseCategories,
   packingCategories,
@@ -203,7 +206,7 @@ function CategoryIcon({ category }: { category: string }): ReactElement {
   if (category === "Hospedagem") {
     return <BedDouble />;
   }
-  if (category === "Deslocamento") {
+  if (category === "Deslocamento" || category === "Transporte") {
     return <Car />;
   }
   return <Compass />;
@@ -327,6 +330,8 @@ function Dashboard({ data }: { data: TripData }): ReactElement {
     });
   }
   const total = financeTotals(data.expenses);
+  const budget = budgetTotal(data.trip.budgets);
+  const remaining = budget - total.actual;
   const daily = data.activities
     .filter((activity) => activity.day === day)
     .toSorted((a, b) => a.start_time.localeCompare(b.start_time));
@@ -337,7 +342,10 @@ function Dashboard({ data }: { data: TripData }): ReactElement {
   const visibleExpenses = data.expenses.filter(
     (expense) =>
       (category === "Todas" || expense.category === category) &&
-      (status === "Todos" || (status === "Pagos" ? expense.paid : !expense.paid)),
+      (status === "Todos" ||
+        (status === "Pagos"
+          ? paymentStatus(expense) === "Pago"
+          : paymentStatus(expense) !== "Pago")),
   );
   const celebration =
     day.slice(5) === "12-18"
@@ -358,7 +366,7 @@ function Dashboard({ data }: { data: TripData }): ReactElement {
             <Waves />
           </div>
           <div className="header-title">
-            <h1>Viagem Arraial d’Ajuda</h1>
+            <h1>{data.trip.title === "" ? "Viagem Arraial d’Ajuda" : data.trip.title}</h1>
             <Button
               variant="ghost"
               className="dates-button"
@@ -408,7 +416,8 @@ function Dashboard({ data }: { data: TripData }): ReactElement {
               <MapPin /> NOSSO PRÓXIMO DESTINO
             </span>
             <h2>
-              Arraial d’Ajuda<span>Bahia, Brasil</span>
+              Arraial d’Ajuda
+              <span>{data.trip.destination === "" ? "Bahia, Brasil" : data.trip.destination}</span>
             </h2>
           </div>
           <div className="destination-details">
@@ -423,7 +432,9 @@ function Dashboard({ data }: { data: TripData }): ReactElement {
           </div>
           <div className="destination-tag">
             <Heart />
-            Dias para celebrar nós dois
+            {data.trip.travelers.length === 0
+              ? "Dias para celebrar nós dois"
+              : data.trip.travelers.join(" e ")}
           </div>
         </section>
         <section className="trip-overview">
@@ -641,6 +652,21 @@ function Dashboard({ data }: { data: TripData }): ReactElement {
                             ? ""
                             : ` · ${activity.reservation_note}`}
                         </span>
+                      )}
+                      <p className="mt-3 text-xs text-primary">
+                        Custo estimado: {currency(activity.estimated_cost)}
+                      </p>
+                      {activity.reservation_required && (
+                        <div className="mt-2 text-xs text-muted-foreground">
+                          {data.expenses
+                            .filter((expense) => expense.activity_id === activity.id)
+                            .map((expense) => (
+                              <p key={expense.id} className="mt-1">
+                                Já pago: {currency(expense.actual)} · Falta pagar:{" "}
+                                {currency(paymentRemaining(expense))}
+                              </p>
+                            ))}
+                        </div>
                       )}
                       {activity.notes !== "" && <p className="activity-notes">{activity.notes}</p>}
                       {(activity.menu.length > 0 || activity.menu_url !== "") && (
@@ -869,11 +895,18 @@ function Dashboard({ data }: { data: TripData }): ReactElement {
             <div className="kpi-grid">
               <div className="kpi">
                 <span>
+                  <Wallet /> Total orçado
+                </span>
+                <strong>{currency(budget)}</strong>
+                <small>Limite por categoria</small>
+              </div>
+              <div className="kpi">
+                <span>
                   <Wallet />
                   Total previsto
                 </span>
                 <strong>{currency(total.planned)}</strong>
-                <small>Orçamento planejado</small>
+                <small>Planejamento do roteiro</small>
               </div>
               <div className="kpi">
                 <span>
@@ -883,13 +916,13 @@ function Dashboard({ data }: { data: TripData }): ReactElement {
                 <strong>{currency(total.actual)}</strong>
                 <small>Gastos registrados</small>
               </div>
-              <div className={`kpi ${total.balance >= 0 ? "positive" : "negative"}`}>
+              <div className={`kpi ${remaining >= 0 ? "positive" : "negative"}`}>
                 <span>
                   <Navigation />
-                  Saldo / diferença
+                  Saldo do orçamento
                 </span>
-                <strong>{currency(total.balance)}</strong>
-                <small>{total.balance >= 0 ? "Dentro do orçamento" : "Acima do orçamento"}</small>
+                <strong>{currency(remaining)}</strong>
+                <small>{remaining >= 0 ? "Dentro do orçamento" : "Acima do orçamento"}</small>
               </div>
             </div>
             <div className="finance-layout">
@@ -954,13 +987,17 @@ function Dashboard({ data }: { data: TripData }): ReactElement {
                             : ` · ${dayLabel(expense.day, { day: "2-digit", month: "2-digit" })}`}
                           {expense.activity_id === null ? "" : " · Vinculado ao roteiro"}
                         </span>
+                        {expense.notes !== "" && <span>{expense.notes}</span>}
                       </div>
                       <div className="expense-values">
                         <strong>{currency(expense.planned)}</strong>
-                        <span>{currency(expense.actual)}</span>
+                        <span>Pago: {currency(expense.actual)}</span>
+                        <span>Falta: {currency(paymentRemaining(expense))}</span>
                       </div>
-                      <span className={`payment-label ${expense.paid ? "paid" : ""}`}>
-                        {expense.paid ? "Pago" : "Previsto"}
+                      <span
+                        className={`payment-label ${paymentStatus(expense) === "Pago" ? "paid" : ""}`}
+                      >
+                        {paymentStatus(expense)}
                       </span>
                     </div>
                   ))}
@@ -984,7 +1021,10 @@ function Dashboard({ data }: { data: TripData }): ReactElement {
                       </div>
                       <progress max={max} value={sums.planned} />
                       <progress className="actual-progress" max={max} value={sums.actual} />
-                      <small>{currency(sums.actual)} realizados</small>
+                      <small>
+                        Orçado: {currency(data.trip.budgets[value] ?? 0)} · {currency(sums.actual)}{" "}
+                        realizados
+                      </small>
                     </div>
                   );
                 })}
@@ -1010,6 +1050,9 @@ function Dashboard({ data }: { data: TripData }): ReactElement {
                       title: "",
                       category: "Documentos",
                       checked: false,
+                      responsible: "",
+                      deadline: "",
+                      notes: "",
                     },
                   });
                 }}
@@ -1036,72 +1079,92 @@ function Dashboard({ data }: { data: TripData }): ReactElement {
               <strong>{packingProgress}%</strong>
             </div>
             <div className="packing-grid">
-              {packingCategories.map((value) => (
-                <section key={value} className="packing-group">
-                  <h3>
-                    <Luggage />
-                    {value}
-                    <span>
-                      {
-                        data.packing.filter((item) => item.category === value && item.checked)
-                          .length
-                      }
-                      /{data.packing.filter((item) => item.category === value).length}
-                    </span>
-                  </h3>
-                  {data.packing
-                    .filter((item) => item.category === value)
-                    .map((item) => (
-                      <div key={item.id} className="packing-row">
-                        <label className={`check-line ${item.checked ? "checked" : ""}`}>
-                          <input
-                            type="checkbox"
-                            disabled={busy}
-                            checked={item.checked}
-                            onChange={() => {
-                              void save({
-                                kind: "packing",
-                                row: { ...item, checked: !item.checked },
-                              });
+              {packingCategories
+                .filter((value) => data.packing.some((item) => item.category === value))
+                .map((value) => (
+                  <section key={value} className="packing-group">
+                    <h3>
+                      <Luggage />
+                      {value}
+                      <span>
+                        {
+                          data.packing.filter((item) => item.category === value && item.checked)
+                            .length
+                        }
+                        /{data.packing.filter((item) => item.category === value).length}
+                      </span>
+                    </h3>
+                    {data.packing
+                      .filter((item) => item.category === value)
+                      .map((item) => (
+                        <div key={item.id} className="packing-row">
+                          <label className={`check-line ${item.checked ? "checked" : ""}`}>
+                            <input
+                              type="checkbox"
+                              disabled={busy}
+                              checked={item.checked}
+                              onChange={() => {
+                                void save({
+                                  kind: "packing",
+                                  row: { ...item, checked: !item.checked },
+                                });
+                              }}
+                            />
+                            <span className="min-w-0">
+                              {item.title}
+                              {(item.responsible !== "" || item.deadline !== "") && (
+                                <small className="mt-1 block text-muted-foreground">
+                                  {item.responsible}
+                                  {item.deadline === ""
+                                    ? ""
+                                    : ` · Prazo: ${dayLabel(item.deadline, { day: "2-digit", month: "2-digit", year: "numeric" })}`}
+                                </small>
+                              )}
+                              {item.notes !== "" && (
+                                <small className="mt-1 block text-muted-foreground">
+                                  {item.notes}
+                                </small>
+                              )}
+                            </span>
+                          </label>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            title="Editar item"
+                            aria-label={`Editar ${item.title}`}
+                            onClick={() => {
+                              setEditor({ kind: "packing", row: item });
                             }}
-                          />
-                          {item.title}
-                        </label>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          title="Editar item"
-                          aria-label={`Editar ${item.title}`}
-                          onClick={() => {
-                            setEditor({ kind: "packing", row: item });
-                          }}
-                        >
-                          <Pencil />
-                        </Button>
-                      </div>
-                    ))}
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => {
-                      setEditor({
-                        kind: "packing",
-                        row: {
-                          id: crypto.randomUUID(),
-                          trip_id: "arraial",
-                          revision: 0,
-                          title: "",
-                          category: value,
-                          checked: false,
-                        },
-                      });
-                    }}
-                  >
-                    <Plus />
-                    Adicionar item
-                  </Button>
-                </section>
-              ))}
+                          >
+                            <Pencil />
+                          </Button>
+                        </div>
+                      ))}
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        setEditor({
+                          kind: "packing",
+                          row: {
+                            id: crypto.randomUUID(),
+                            trip_id: "arraial",
+                            revision: 0,
+                            title: "",
+                            category: value,
+                            checked: false,
+                            responsible: "",
+                            deadline: "",
+                            notes: "",
+                          },
+                        });
+                      }}
+                    >
+                      <Plus />
+                      Adicionar item
+                    </Button>
+                  </section>
+                ))}
             </div>
           </section>
         )}
@@ -1125,6 +1188,10 @@ function Dashboard({ data }: { data: TripData }): ReactElement {
         <ActivityEditor
           activity={editor.row}
           trip={data.trip}
+          expenses={data.expenses}
+          editPayment={(expense) => {
+            setEditor({ kind: "expense", row: expense });
+          }}
           save={save}
           remove={remove}
           close={() => {

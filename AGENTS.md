@@ -59,3 +59,6 @@ them unused.
 - Refresh private trip queries every three seconds while the page is visible; encrypted-session access remains server-only and no private rows are exposed through public realtime channels.
 - Store the activity's nested menu and departure checklist with its row so each edit has one revision-checked write.
 - Use Secure, HttpOnly, SameSite=None, partitioned gate cookies so the encrypted session works in cross-site preview frames without becoming accessible to JavaScript.
+- Keep category budgets on the trip row and checklist responsibility/deadlines on each item so revision-checked edits preserve all planning details.
+- Keep curated planning imports in db/ with stable record IDs, replace only known demo IDs, and never run imports on page load so reruns do not duplicate or erase visitor-created records.
+- Store reservation advances in the linked expense's actual amount, derive the nonnegative remaining amount from its planned total, and reuse that expense for updates so payments are counted only once.
