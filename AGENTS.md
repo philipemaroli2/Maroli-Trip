@@ -52,3 +52,9 @@ belong to this project, so change one only when the user asks for a different
 standard. Only Oxlint loads `tools/oxlint/`, `@cloudflare/oxlint-config`,
 `@oxlint/plugins` and `oxlint-tsgolint`, so keep them even when a tool reports
 them unused.
+
+## Trip architecture
+- Authorize shared-trip reads and writes with a server-validated encrypted gate session; database tables grant access only to service_role so visitors cannot bypass the code through the Data API.
+- Keep activities, expenses and packing items as separate records, with revision-checked updates to prevent silent overwrites between devices.
+- Refresh private trip queries every three seconds while the page is visible; encrypted-session access remains server-only and no private rows are exposed through public realtime channels.
+- Store the activity's nested menu and departure checklist with its row so each edit has one revision-checked write.
