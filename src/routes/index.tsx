@@ -21,7 +21,6 @@ import {
   Play,
   Plus,
   Settings2,
-  Star,
   Sun,
   Utensils,
   Wallet,
@@ -742,66 +741,17 @@ function Dashboard({ data }: { data: TripData }): ReactElement {
                         </div>
                       )}
                       {activity.notes !== "" && <p className="activity-notes">{activity.notes}</p>}
-                      {(activity.menu.length > 0 || activity.menu_url !== "") && (
-                        <section className="activity-menu">
-                          <div className="menu-heading">
-                            <span>
-                              <Utensils />
-                              Nossas escolhas
-                            </span>
-                            {activity.menu_url !== "" && (
-                              <a href={activity.menu_url} target="_blank" rel="noreferrer">
-                                Cardápio
-                                <ExternalLink />
-                              </a>
-                            )}
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              aria-label="Editar cardápio"
-                              title="Editar cardápio"
-                              onClick={() => {
-                                setEditor({ kind: "activity", row: activity });
-                              }}
-                            >
-                              <Pencil />
-                            </Button>
-                          </div>
-                          {activity.menu.map((item) => (
-                            <div
-                              key={item.id}
-                              className={`dish-row ${item.chosen ? "chosen" : ""}`}
-                            >
-                              <Button
-                                disabled={busy}
-                                variant="ghost"
-                                size="icon"
-                                aria-label={`${item.chosen ? "Desmarcar" : "Escolher"} ${item.name}`}
-                                title="Escolher prato"
-                                onClick={() => {
-                                  void save({
-                                    kind: "activity",
-                                    row: {
-                                      ...activity,
-                                      menu: activity.menu.map((current) =>
-                                        current.id === item.id
-                                          ? { ...current, chosen: !current.chosen }
-                                          : current,
-                                      ),
-                                    },
-                                  });
-                                }}
-                              >
-                                <Star fill={item.chosen ? "currentColor" : "none"} />
-                              </Button>
-                              <div>
-                                <strong>{item.name}</strong>
-                                {item.note !== "" && <span>{item.note}</span>}
-                              </div>
-                              <strong>{currency(item.price)}</strong>
-                            </div>
-                          ))}
-                        </section>
+                      {activity.menu_url !== "" && (
+                        <a
+                          className="activity-location"
+                          href={activity.menu_url}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          <Utensils />
+                          Cardápio
+                          <ExternalLink />
+                        </a>
                       )}
                       {activity.checklist.length > 0 && (
                         <div className="activity-checklist">
@@ -845,7 +795,7 @@ function Dashboard({ data }: { data: TripData }): ReactElement {
                           }}
                         >
                           <Plus />
-                          {activity.menu.length === 0 ? "Adicionar cardápio" : "Editar detalhes"}
+                          Editar detalhes
                         </Button>
                         <label className="check-line completion">
                           <input
