@@ -13,7 +13,8 @@ import {
   currency,
   getDays,
   dayLabel,
-  blankExpense,
+  activityExpense,
+  linkedPlanned,
   paymentRemaining,
   paymentStatus,
 } from "@/lib/trip-model";
@@ -104,31 +105,18 @@ export function ActivityEditor({
   expenses: Array<Expense>;
   editPayment: (expense: Expense) => void;
 }): ReactElement {
-  const [row, setRow] = useState(activity);
   const payments = expenses.filter((expense) => expense.activity_id === activity.id);
+  const [row, setRow] = useState(
+    payments.length === 0
+      ? activity
+      : { ...activity, estimated_cost: linkedPlanned(activity.id, expenses) },
+  );
+  const costLocked = payments.length > 1 || (payments.length === 1 && chosenTotal(row.menu) > 0);
   async function openPayment(expense?: Expense): Promise<void> {
     if (!(await save({ kind: "activity", row }))) {
       return;
     }
-    const category =
-      row.category === "Restaurante / Alimentação"
-        ? "Alimentação"
-        : row.category === "Passeio" || row.category === "Praia"
-          ? "Passeios"
-          : row.category === "Deslocamento" || row.category === "Transporte"
-            ? "Transporte"
-            : row.category === "Hospedagem"
-              ? "Hospedagem"
-              : "Outros";
-    editPayment(
-      expense ?? {
-        ...blankExpense(row.day),
-        activity_id: row.id,
-        description: `${row.title} — ${row.location}`,
-        category,
-        planned: row.estimated_cost,
-      },
-    );
+    editPayment(expense ?? activityExpense(row, 0));
   }
   async function submit(): Promise<void> {
     if (await save({ kind: "activity", row })) {
@@ -255,34 +243,46 @@ export function ActivityEditor({
             min="0"
             step="0.01"
             value={row.estimated_cost}
+            disabled={costLocked}
             onChange={(event) => {
               setRow({ ...row, estimated_cost: Number(event.target.value) });
             }}
           />
         </Field>
-        {
-          <section className="editor-section">
-            <h3>Financeiro desta atividade</h3>
-            {payments.map((expense) => (
-              <div key={expense.id} className="min-w-0">
-                <p className="text-sm font-medium">{expense.description}</p>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Já pago: {currency(expense.actual)} · Falta pagar:{" "}
-                  {currency(paymentRemaining(expense))}
-                </p>
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={busy}
-                  className="mt-3"
-                  onClick={() => {
-                    void openPayment(expense);
-                  }}
-                >
-                  Atualizar pagamento
-                </Button>
-              </div>
-            ))}
+        <section className="editor-section">
+          <h3>Financeiro desta atividade</h3>
+          {payments.length === 0 && (
+            <p className="text-xs text-muted-foreground">
+              Ao salvar com custo estimado maior que zero, o gasto é lançado automaticamente no
+              financeiro.
+            </p>
+          )}
+          {costLocked && (
+            <p className="text-xs text-muted-foreground">
+              O custo estimado é a soma dos gastos vinculados e muda ao editá-los no financeiro.
+            </p>
+          )}
+          {payments.map((expense) => (
+            <div key={expense.id} className="min-w-0">
+              <p className="text-sm font-medium">{expense.description}</p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Previsto: {currency(expense.planned)} · Já pago: {currency(expense.actual)} · Falta
+                pagar: {currency(paymentRemaining(expense))}
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={busy}
+                className="mt-3"
+                onClick={() => {
+                  void openPayment(expense);
+                }}
+              >
+                Atualizar pagamento
+              </Button>
+            </div>
+          ))}
+          {payments.length > 0 && (
             <Button
               type="button"
               variant="outline"
@@ -291,10 +291,10 @@ export function ActivityEditor({
                 void openPayment();
               }}
             >
-              {payments.length === 0 ? "Lançar no financeiro" : "Registrar outro pagamento"}
+              Adicionar outro gasto desta atividade
             </Button>
-          </section>
-        }
+          )}
+        </section>
         <Field label="Observações">
           <Textarea
             value={row.notes}

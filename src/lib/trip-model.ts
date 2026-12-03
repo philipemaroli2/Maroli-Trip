@@ -238,3 +238,39 @@ export function blankExpense(day = ""): Expense {
     notes: "",
   };
 }
+export function expenseCategoryFor(activityCategory: string): string {
+  if (activityCategory === "Restaurante / Alimentação") {
+    return "Alimentação";
+  }
+  if (activityCategory === "Passeio" || activityCategory === "Praia") {
+    return "Passeios";
+  }
+  if (activityCategory === "Deslocamento" || activityCategory === "Transporte") {
+    return "Transporte";
+  }
+  return activityCategory === "Hospedagem" ? "Hospedagem" : "Outros";
+}
+export function linkedPlanned(activityId: string, expenses: Array<Expense>): number {
+  return (
+    Math.round(
+      expenses
+        .filter((item) => item.activity_id === activityId)
+        .reduce((sum, item) => sum + item.planned, 0) * 100,
+    ) / 100
+  );
+}
+export function activityCost(activity: Activity, expenses: Array<Expense>): number {
+  return expenses.some((item) => item.activity_id === activity.id)
+    ? linkedPlanned(activity.id, expenses)
+    : activity.estimated_cost;
+}
+export function activityExpense(activity: Activity, planned: number): Expense {
+  return {
+    ...blankExpense(activity.day),
+    activity_id: activity.id,
+    description:
+      activity.location === "" ? activity.title : `${activity.title} — ${activity.location}`,
+    category: expenseCategoryFor(activity.category),
+    planned,
+  };
+}

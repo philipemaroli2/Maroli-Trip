@@ -49,6 +49,9 @@ import {
   dayLabel,
   getDays,
   chosenTotal,
+  activityCost,
+  activityExpense,
+  linkedPlanned,
   financeTotals,
   budgetTotal,
   paymentRemaining,
@@ -92,19 +95,37 @@ type Editor =
   | { kind: "packing"; row: PackingItem }
   | { kind: "settings" }
   | null;
-function linkedExpenseUpdates(activity: Activity, expenses: Array<Expense>): Array<Expense> {
+interface ActivityPlan {
+  activity: Activity;
+  writes: Array<Expense>;
+}
+function planActivitySave(activity: Activity, expenses: Array<Expense>): ActivityPlan {
   const linked = expenses.filter((item) => item.activity_id === activity.id);
-  const useEstimate =
-    linked.length === 1 && activity.estimated_cost > 0 && chosenTotal(activity.menu) === 0;
-  return linked.flatMap((item) => {
-    const planned = useEstimate ? activity.estimated_cost : item.planned;
-    if (planned === item.planned && activity.day === item.day) {
-      return [];
-    }
-    return [
-      { ...item, planned, day: activity.day, paid: item.actual > 0 && item.actual >= planned },
-    ];
-  });
+  const fixed = linked.length > 1 || (linked.length === 1 && chosenTotal(activity.menu) > 0);
+  if (fixed) {
+    return {
+      activity: { ...activity, estimated_cost: linkedPlanned(activity.id, expenses) },
+      writes: linked.flatMap((item) =>
+        item.day === activity.day ? [] : [{ ...item, day: activity.day }],
+      ),
+    };
+  }
+  const [only] = linked;
+  if (only === undefined) {
+    return {
+      activity,
+      writes:
+        activity.estimated_cost > 0 ? [activityExpense(activity, activity.estimated_cost)] : [],
+    };
+  }
+  const planned = activity.estimated_cost;
+  const same = planned === only.planned && activity.day === only.day;
+  return {
+    activity,
+    writes: same
+      ? []
+      : [{ ...only, planned, day: activity.day, paid: only.actual > 0 && only.actual >= planned }],
+  };
 }
 function Index(): ReactElement {
   const { data } = useSuspenseQuery(tripQuery);
@@ -282,13 +303,15 @@ function Dashboard({ data }: { data: TripData }): ReactElement {
       }
     }
     try {
-      await saveFn({ data: input });
       if (input.kind === "activity" && previous !== undefined && previous !== null) {
-        await Promise.all(
-          linkedExpenseUpdates(input.row, previous.expenses).map((row) =>
-            saveFn({ data: { kind: "expense", row } }),
-          ),
-        );
+        const plan = planActivitySave(input.row, previous.expenses);
+        await saveFn({ data: { kind: "activity", row: plan.activity } });
+        await Promise.all(plan.writes.map((row) => saveFn({ data: { kind: "expense", row } })));
+      } else {
+        await saveFn({ data: input });
+      }
+      if (input.kind === "expense" && previous !== undefined && previous !== null) {
+        await syncActivityCosts(input.row, previous);
       }
       await client.invalidateQueries({ queryKey: ["trip"] });
       toast.success("Salvo na viagem");
@@ -304,6 +327,27 @@ function Dashboard({ data }: { data: TripData }): ReactElement {
     } finally {
       setBusy(false);
     }
+  }
+  async function syncActivityCosts(row: Expense, previous: TripData): Promise<void> {
+    const before = previous.expenses.find((item) => item.id === row.id);
+    const after = [...previous.expenses.filter((item) => item.id !== row.id), row];
+    const ids = new Set([row.activity_id, before?.activity_id ?? null]);
+    const updates = previous.activities.filter(
+      (activity) =>
+        ids.has(activity.id) &&
+        after.some((item) => item.activity_id === activity.id) &&
+        linkedPlanned(activity.id, after) !== activity.estimated_cost,
+    );
+    await Promise.all(
+      updates.map((activity) =>
+        saveFn({
+          data: {
+            kind: "activity",
+            row: { ...activity, estimated_cost: linkedPlanned(activity.id, after) },
+          },
+        }),
+      ),
+    );
   }
   async function remove(
     kind: "activity" | "expense" | "packing",
@@ -676,7 +720,7 @@ function Dashboard({ data }: { data: TripData }): ReactElement {
                         </span>
                       )}
                       <p className="mt-3 text-xs text-primary">
-                        Custo estimado: {currency(activity.estimated_cost)}
+                        Custo estimado: {currency(activityCost(activity, data.expenses))}
                       </p>
                       {data.expenses.some((expense) => expense.activity_id === activity.id) && (
                         <div className="mt-2 text-xs text-muted-foreground">
