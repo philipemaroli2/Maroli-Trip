@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { ReactElement, ReactNode } from "react";
+import type { KeyboardEvent, ReactElement, ReactNode } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
@@ -13,6 +13,7 @@ import {
   getDays,
   dayLabel,
   activityExpense,
+  expenseCategoryFor,
   linkedPlanned,
   paymentRemaining,
   paymentStatus,
@@ -89,36 +90,212 @@ function EditorShell({
     </Dialog>
   );
 }
+function blockEnter(event: KeyboardEvent<HTMLInputElement>): void {
+  if (event.key === "Enter") {
+    event.preventDefault();
+  }
+}
+function ActivityExpenses({
+  activity,
+  payments,
+  save,
+  busy,
+  ensureSaved,
+}: {
+  activity: Activity;
+  payments: Array<Expense>;
+  save: EditorProps["save"];
+  busy: boolean;
+  ensureSaved: () => Promise<boolean>;
+}): ReactElement {
+  const [draft, setDraft] = useState<Expense | null>(null);
+  async function commit(row: Expense): Promise<void> {
+    if (!(await ensureSaved())) {
+      return;
+    }
+    const paid = row.actual > 0 && row.actual >= row.planned;
+    if (await save({ kind: "expense", row: { ...row, paid } })) {
+      setDraft(null);
+    }
+  }
+  async function togglePaid(expense: Expense, checked: boolean): Promise<void> {
+    await save({
+      kind: "expense",
+      row: {
+        ...expense,
+        paid: checked,
+        actual: checked ? Math.max(expense.planned, expense.actual) : 0,
+      },
+    });
+  }
+  return (
+    <section className="editor-section">
+      <h3>Financeiro desta atividade</h3>
+      {payments.length === 0 && draft === null && (
+        <p className="text-xs text-muted-foreground">Nenhum gasto lançado para esta atividade.</p>
+      )}
+      {payments.map((expense) =>
+        draft?.id === expense.id ? null : (
+          <div key={expense.id} className="min-w-0 border-b pb-3">
+            <p className="text-sm font-medium">{expense.description}</p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              {expense.category} · Previsto: {currency(expense.planned)} · Já pago:{" "}
+              {currency(expense.actual)} · Falta pagar: {currency(paymentRemaining(expense))}
+            </p>
+            {expense.notes !== "" && (
+              <p className="mt-1 text-xs text-muted-foreground">{expense.notes}</p>
+            )}
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+              <label className="check-line">
+                <input
+                  type="checkbox"
+                  disabled={busy}
+                  checked={paymentStatus(expense) === "Pago"}
+                  onChange={(event) => {
+                    void togglePaid(expense, event.target.checked);
+                  }}
+                />
+                Totalmente pago
+              </label>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={busy}
+                onClick={() => {
+                  setDraft(expense);
+                }}
+              >
+                Editar
+              </Button>
+            </div>
+          </div>
+        ),
+      )}
+      {draft === null ? (
+        <Button
+          type="button"
+          variant="outline"
+          disabled={busy}
+          onClick={() => {
+            setDraft({
+              ...activityExpense(activity, 0),
+              description: "",
+              category: expenseCategoryFor(activity.category),
+            });
+          }}
+        >
+          <Plus />
+          Adicionar gasto
+        </Button>
+      ) : (
+        <div className="grid gap-3">
+          <Field label="Descrição">
+            <Input
+              onKeyDown={blockEnter}
+              value={draft.description}
+              placeholder="Ex.: Entrada, bebidas, estacionamento"
+              onChange={(event) => {
+                setDraft({ ...draft, description: event.target.value });
+              }}
+            />
+          </Field>
+          <SelectField
+            label="Categoria"
+            value={draft.category}
+            options={expenseCategories}
+            onChange={(category) => {
+              setDraft({ ...draft, category });
+            }}
+          />
+          <div className="form-grid">
+            <Field label="Valor previsto (R$)">
+              <Input
+                onKeyDown={blockEnter}
+                type="number"
+                min="0"
+                step="0.01"
+                value={draft.planned}
+                onChange={(event) => {
+                  setDraft({ ...draft, planned: Number(event.target.value) });
+                }}
+              />
+            </Field>
+            <Field label="Valor pago (R$)">
+              <Input
+                onKeyDown={blockEnter}
+                type="number"
+                min="0"
+                step="0.01"
+                value={draft.actual}
+                onChange={(event) => {
+                  setDraft({ ...draft, actual: Number(event.target.value) });
+                }}
+              />
+            </Field>
+          </div>
+          <Field label="Observação">
+            <Textarea
+              value={draft.notes}
+              onChange={(event) => {
+                setDraft({ ...draft, notes: event.target.value });
+              }}
+            />
+          </Field>
+          <div className="flex justify-end gap-2">
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={busy}
+              onClick={() => {
+                setDraft(null);
+              }}
+            >
+              Cancelar
+            </Button>
+            <Button
+              type="button"
+              disabled={busy || draft.description.trim() === ""}
+              onClick={() => {
+                void commit(draft);
+              }}
+            >
+              Salvar gasto
+            </Button>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
 export function ActivityEditor({
   activity,
+  saved,
   trip,
   save,
   remove,
   close,
   busy,
   expenses,
-  editPayment,
 }: EditorProps & {
   activity: Activity;
+  saved: Activity | undefined;
   trip: Trip;
   expenses: Array<Expense>;
-  editPayment: (expense: Expense) => void;
 }): ReactElement {
   const payments = expenses.filter((expense) => expense.activity_id === activity.id);
-  const [row, setRow] = useState(
-    payments.length === 0
-      ? activity
-      : { ...activity, estimated_cost: linkedPlanned(activity.id, expenses) },
-  );
-  const costLocked = payments.length > 1;
-  async function openPayment(expense?: Expense): Promise<void> {
-    if (!(await save({ kind: "activity", row }))) {
-      return;
-    }
-    editPayment(expense ?? activityExpense(row, 0));
+  const [row, setRow] = useState(activity);
+  const hasPayments = payments.length > 0;
+  const live = {
+    ...row,
+    revision: saved?.revision ?? row.revision,
+    estimated_cost: hasPayments ? linkedPlanned(activity.id, expenses) : row.estimated_cost,
+  };
+  async function ensureSaved(): Promise<boolean> {
+    return saved !== undefined || (await save({ kind: "activity", row: live }));
   }
   async function submit(): Promise<void> {
-    if (await save({ kind: "activity", row })) {
+    if (await save({ kind: "activity", row: live })) {
       close();
     }
   }
@@ -241,59 +418,20 @@ export function ActivityEditor({
             type="number"
             min="0"
             step="0.01"
-            value={row.estimated_cost}
-            disabled={costLocked}
+            value={live.estimated_cost}
+            disabled={hasPayments}
             onChange={(event) => {
               setRow({ ...row, estimated_cost: Number(event.target.value) });
             }}
           />
         </Field>
-        <section className="editor-section">
-          <h3>Financeiro desta atividade</h3>
-          {payments.length === 0 && (
-            <p className="text-xs text-muted-foreground">
-              Você pode adicionar gastos direto aqui, sem preencher o custo estimado. Se preencher,
-              o gasto é lançado automaticamente no financeiro ao salvar.
-            </p>
-          )}
-          {costLocked && (
-            <p className="text-xs text-muted-foreground">
-              O custo estimado é a soma dos gastos vinculados e muda ao editá-los no financeiro.
-            </p>
-          )}
-          {payments.map((expense) => (
-            <div key={expense.id} className="min-w-0">
-              <p className="text-sm font-medium">{expense.description}</p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Previsto: {currency(expense.planned)} · Já pago: {currency(expense.actual)} · Falta
-                pagar: {currency(paymentRemaining(expense))}
-              </p>
-              <Button
-                type="button"
-                variant="outline"
-                disabled={busy}
-                className="mt-3"
-                onClick={() => {
-                  void openPayment(expense);
-                }}
-              >
-                Atualizar pagamento
-              </Button>
-            </div>
-          ))}
-          <Button
-            type="button"
-            variant="outline"
-            disabled={busy}
-            onClick={() => {
-              void openPayment();
-            }}
-          >
-            {payments.length === 0
-              ? "Adicionar gasto desta atividade"
-              : "Adicionar outro gasto desta atividade"}
-          </Button>
-        </section>
+        <ActivityExpenses
+          activity={live}
+          payments={payments}
+          save={save}
+          busy={busy}
+          ensureSaved={ensureSaved}
+        />
         <Field label="Observações">
           <Textarea
             value={row.notes}

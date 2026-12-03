@@ -1194,10 +1194,8 @@ function Dashboard({ data }: { data: TripData }): ReactElement {
         <ActivityEditor
           activity={editor.row}
           trip={data.trip}
+          saved={data.activities.find((item) => item.id === editor.row.id)}
           expenses={data.expenses}
-          editPayment={(expense) => {
-            setEditor({ kind: "expense", row: expense });
-          }}
           save={save}
           remove={remove}
           close={() => {
