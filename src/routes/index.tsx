@@ -353,14 +353,30 @@ function Dashboard({ data }: { data: TripData }): ReactElement {
       ),
     );
   }
+  async function syncAfterDelete(id: string, before: TripData): Promise<void> {
+    const removed = before.expenses.find((item) => item.id === id);
+    const activity = before.activities.find((item) => item.id === removed?.activity_id);
+    if (removed === undefined || activity === undefined) {
+      return;
+    }
+    const remaining = before.expenses.filter((item) => item.id !== id);
+    const cost = linkedPlanned(activity.id, remaining);
+    if (cost !== activity.estimated_cost) {
+      await saveFn({ data: { kind: "activity", row: { ...activity, estimated_cost: cost } } });
+    }
+  }
   async function remove(
     kind: "activity" | "expense" | "packing",
     id: string,
     revision: number,
   ): Promise<boolean> {
     setBusy(true);
+    const before = client.getQueryData<TripData | null>(["trip"]);
     try {
       await deleteFn({ data: { kind, id, revision } });
+      if (kind === "expense" && before !== undefined && before !== null) {
+        await syncAfterDelete(id, before);
+      }
       await client.invalidateQueries({ queryKey: ["trip"] });
       toast.success("Item excluído");
       return true;

@@ -99,12 +99,14 @@ function ActivityExpenses({
   activity,
   payments,
   save,
+  remove,
   busy,
   ensureSaved,
 }: {
   activity: Activity;
   payments: Array<Expense>;
   save: EditorProps["save"];
+  remove: EditorProps["remove"];
   busy: boolean;
   ensureSaved: () => Promise<boolean>;
 }): ReactElement {
@@ -115,6 +117,14 @@ function ActivityExpenses({
     }
     const paid = row.actual > 0 && row.actual >= row.planned;
     if (await save({ kind: "expense", row: { ...row, paid } })) {
+      setDraft(null);
+    }
+  }
+  async function removeExpense(expense: Expense): Promise<void> {
+    if (!window.confirm(`Excluir o gasto "${expense.description}"?`)) {
+      return;
+    }
+    if (await remove("expense", expense.id, expense.revision)) {
       setDraft(null);
     }
   }
@@ -204,17 +214,32 @@ function ActivityExpenses({
                 />
                 Totalmente pago
               </label>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={busy}
-                onClick={() => {
-                  setDraft(expense);
-                }}
-              >
-                Editar
-              </Button>
+              <div className="flex gap-2">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={busy}
+                  aria-label={`Excluir ${expense.description}`}
+                  onClick={() => {
+                    void removeExpense(expense);
+                  }}
+                >
+                  <Trash2 />
+                  Excluir
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={busy}
+                  onClick={() => {
+                    setDraft(expense);
+                  }}
+                >
+                  Editar
+                </Button>
+              </div>
             </div>
           </article>
         ),
@@ -481,6 +506,7 @@ export function ActivityEditor({
           activity={live}
           payments={payments}
           save={save}
+          remove={remove}
           busy={busy}
           ensureSaved={ensureSaved}
         />
