@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { ReactElement, ReactNode } from "react";
-import { Plus, Star, Trash2 } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -9,7 +9,6 @@ import {
   activityCategories,
   expenseCategories,
   packingCategories,
-  chosenTotal,
   currency,
   getDays,
   dayLabel,
@@ -111,7 +110,7 @@ export function ActivityEditor({
       ? activity
       : { ...activity, estimated_cost: linkedPlanned(activity.id, expenses) },
   );
-  const costLocked = payments.length > 1 || (payments.length === 1 && chosenTotal(row.menu) > 0);
+  const costLocked = payments.length > 1;
   async function openPayment(expense?: Expense): Promise<void> {
     if (!(await save({ kind: "activity", row }))) {
       return;
@@ -253,8 +252,8 @@ export function ActivityEditor({
           <h3>Financeiro desta atividade</h3>
           {payments.length === 0 && (
             <p className="text-xs text-muted-foreground">
-              Ao salvar com custo estimado maior que zero, o gasto é lançado automaticamente no
-              financeiro.
+              Você pode adicionar gastos direto aqui, sem preencher o custo estimado. Se preencher,
+              o gasto é lançado automaticamente no financeiro ao salvar.
             </p>
           )}
           {costLocked && (
@@ -282,18 +281,18 @@ export function ActivityEditor({
               </Button>
             </div>
           ))}
-          {payments.length > 0 && (
-            <Button
-              type="button"
-              variant="outline"
-              disabled={busy}
-              onClick={() => {
-                void openPayment();
-              }}
-            >
-              Adicionar outro gasto desta atividade
-            </Button>
-          )}
+          <Button
+            type="button"
+            variant="outline"
+            disabled={busy}
+            onClick={() => {
+              void openPayment();
+            }}
+          >
+            {payments.length === 0
+              ? "Adicionar gasto desta atividade"
+              : "Adicionar outro gasto desta atividade"}
+          </Button>
         </section>
         <Field label="Observações">
           <Textarea
@@ -303,121 +302,6 @@ export function ActivityEditor({
             }}
           />
         </Field>
-        <section className="editor-section">
-          <h3>Cardápio e escolhas</h3>
-          <Field label="Link do cardápio digital">
-            <Input
-              type="url"
-              placeholder="https://"
-              value={row.menu_url}
-              onChange={(event) => {
-                setRow({ ...row, menu_url: event.target.value });
-              }}
-            />
-          </Field>
-          {row.menu.map((item) => (
-            <div key={item.id} className="menu-editor">
-              <div className="menu-editor-top">
-                <Input
-                  aria-label="Nome do prato ou bebida"
-                  required
-                  placeholder="Prato ou bebida"
-                  value={item.name}
-                  onChange={(event) => {
-                    setRow({
-                      ...row,
-                      menu: row.menu.map((current) =>
-                        current.id === item.id ? { ...current, name: event.target.value } : current,
-                      ),
-                    });
-                  }}
-                />
-                <Button
-                  type="button"
-                  variant={item.chosen ? "secondary" : "ghost"}
-                  size="icon"
-                  title="Marcar como escolhido"
-                  aria-label="Marcar como escolhido"
-                  onClick={() => {
-                    setRow({
-                      ...row,
-                      menu: row.menu.map((current) =>
-                        current.id === item.id ? { ...current, chosen: !current.chosen } : current,
-                      ),
-                    });
-                  }}
-                >
-                  <Star fill={item.chosen ? "currentColor" : "none"} />
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  aria-label="Excluir item do cardápio"
-                  onClick={() => {
-                    setRow({ ...row, menu: row.menu.filter((current) => current.id !== item.id) });
-                  }}
-                >
-                  <Trash2 />
-                </Button>
-              </div>
-              <div className="form-grid">
-                <Field label="Preço estimado (R$)">
-                  <Input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={item.price}
-                    onChange={(event) => {
-                      setRow({
-                        ...row,
-                        menu: row.menu.map((current) =>
-                          current.id === item.id
-                            ? { ...current, price: Number(event.target.value) }
-                            : current,
-                        ),
-                      });
-                    }}
-                  />
-                </Field>
-                <Field label="Observação do item">
-                  <Input
-                    value={item.note}
-                    onChange={(event) => {
-                      setRow({
-                        ...row,
-                        menu: row.menu.map((current) =>
-                          current.id === item.id
-                            ? { ...current, note: event.target.value }
-                            : current,
-                        ),
-                      });
-                    }}
-                  />
-                </Field>
-              </div>
-            </div>
-          ))}
-          <div className="section-actions">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => {
-                setRow({
-                  ...row,
-                  menu: [
-                    ...row.menu,
-                    { id: crypto.randomUUID(), name: "", price: 0, note: "", chosen: false },
-                  ],
-                });
-              }}
-            >
-              <Plus />
-              Adicionar item
-            </Button>
-            <strong>{currency(chosenTotal(row.menu))}</strong>
-          </div>
-        </section>
         <section className="editor-section">
           <h3>Coisas para levar</h3>
           {row.checklist.map((item) => (

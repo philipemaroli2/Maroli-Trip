@@ -101,7 +101,7 @@ interface ActivityPlan {
 }
 function planActivitySave(activity: Activity, expenses: Array<Expense>): ActivityPlan {
   const linked = expenses.filter((item) => item.activity_id === activity.id);
-  const fixed = linked.length > 1 || (linked.length === 1 && chosenTotal(activity.menu) > 0);
+  const fixed = linked.length > 1;
   if (fixed) {
     return {
       activity: { ...activity, estimated_cost: linkedPlanned(activity.id, expenses) },
