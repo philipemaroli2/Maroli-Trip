@@ -7,6 +7,7 @@ import {
   financeTotals,
   getDays,
   paymentRemaining,
+  paymentStatus,
 } from "@/lib/trip-model";
 import type { Activity, TripData } from "@/lib/trip-model";
 
@@ -146,17 +147,13 @@ function activityDetails(activity: Activity, data: TripData): Array<string> {
   }
   const cost = activityCost(activity, data.expenses);
   const linked = data.expenses.filter((expense) => expense.activity_id === activity.id);
-  if (linked.length > 0) {
-    const paid = linked.reduce((sum, expense) => sum + expense.actual, 0);
-    const missing = linked.reduce((sum, expense) => sum + paymentRemaining(expense), 0);
-    rows.push(
-      `Custo: ${currency(cost)}  |  Pago: ${currency(paid)}  |  Falta pagar: ${currency(missing)}`,
-    );
-  } else if (cost > 0) {
+  if (cost > 0) {
     rows.push(`Custo estimado: ${currency(cost)}`);
   }
-  if (activity.menu_url !== "") {
-    rows.push(`Cardápio: ${activity.menu_url}`);
+  for (const expense of linked) {
+    rows.push(
+      `  - ${expense.description} (${expense.category}, ${paymentStatus(expense)}): Previsto ${currency(expense.planned)} | Pago ${currency(expense.actual)} | Falta ${currency(paymentRemaining(expense))}`,
+    );
   }
   if (activity.notes !== "") {
     rows.push(`Obs.: ${activity.notes}`);
