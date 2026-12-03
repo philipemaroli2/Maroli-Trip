@@ -377,10 +377,7 @@ export function ActivityEditor({
     }
   }
   return (
-    <EditorShell
-      title={activity.title === "" ? "Nova atividade" : "Editar atividade"}
-      close={close}
-    >
+    <EditorShell title={saved === undefined ? "Nova atividade" : "Editar atividade"} close={close}>
       <form
         className="editor-form"
         onSubmit={(event) => {

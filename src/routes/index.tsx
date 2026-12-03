@@ -9,6 +9,7 @@ import {
   Check,
   CheckCheck,
   CircleCheck,
+  Copy,
   FileDown,
   Clock3,
   ExternalLink,
@@ -95,6 +96,22 @@ type Editor =
   | { kind: "packing"; row: PackingItem }
   | { kind: "settings" }
   | null;
+function duplicateActivity(activity: Activity, expenses: Array<Expense>): Activity {
+  return {
+    ...activity,
+    id: crypto.randomUUID(),
+    revision: 0,
+    title: `${activity.title} (cópia)`,
+    completed: false,
+    estimated_cost: activityCost(activity, expenses),
+    checklist: activity.checklist.map((item) => ({
+      ...item,
+      id: crypto.randomUUID(),
+      checked: false,
+    })),
+    menu: activity.menu.map((item) => ({ ...item, id: crypto.randomUUID() })),
+  };
+}
 function normalizeSearch(value: string): string {
   return value.normalize("NFD").replaceAll(/\p{M}/gu, "").toLowerCase();
 }
@@ -708,6 +725,20 @@ function Dashboard({ data }: { data: TripData }): ReactElement {
                           {activity.start_time}{" "}
                           {activity.end_time === "" ? "" : `— ${activity.end_time}`}
                         </span>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          aria-label={`Duplicar ${activity.title}`}
+                          title="Duplicar atividade"
+                          onClick={() => {
+                            setEditor({
+                              kind: "activity",
+                              row: duplicateActivity(activity, data.expenses),
+                            });
+                          }}
+                        >
+                          <Copy />
+                        </Button>
                         <Button
                           variant="ghost"
                           size="icon"
