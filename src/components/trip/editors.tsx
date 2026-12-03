@@ -260,9 +260,9 @@ export function ActivityEditor({
             }}
           />
         </Field>
-        {row.reservation_required && (
+        {
           <section className="editor-section">
-            <h3>Pagamento da reserva</h3>
+            <h3>Financeiro desta atividade</h3>
             {payments.map((expense) => (
               <div key={expense.id} className="min-w-0">
                 <p className="text-sm font-medium">{expense.description}</p>
@@ -291,10 +291,10 @@ export function ActivityEditor({
                 void openPayment();
               }}
             >
-              Registrar pagamento
+              {payments.length === 0 ? "Lançar no financeiro" : "Registrar outro pagamento"}
             </Button>
           </section>
-        )}
+        }
         <Field label="Observações">
           <Textarea
             value={row.notes}
@@ -514,7 +514,12 @@ export function ExpenseEditor({
   remove,
   close,
   busy,
-}: EditorProps & { expense: Expense; trip: Trip }): ReactElement {
+  activities,
+}: EditorProps & {
+  expense: Expense;
+  trip: Trip;
+  activities: Array<Activity>;
+}): ReactElement {
   const [row, setRow] = useState(expense);
   return (
     <EditorShell title={expense.description === "" ? "Novo gasto" : "Editar gasto"} close={close}>
@@ -560,6 +565,30 @@ export function ExpenseEditor({
                 {dayLabel(day)}
               </option>
             ))}
+          </select>
+        </Field>
+        <Field label="Atividade do roteiro (opcional)">
+          <select
+            value={row.activity_id ?? ""}
+            onChange={(event) => {
+              const activity = activities.find((item) => item.id === event.target.value);
+              setRow(
+                activity === undefined
+                  ? { ...row, activity_id: null }
+                  : { ...row, activity_id: activity.id, day: activity.day },
+              );
+            }}
+          >
+            <option value="">Sem vínculo com o roteiro</option>
+            {activities
+              .toSorted((a, b) =>
+                `${a.day} ${a.start_time}`.localeCompare(`${b.day} ${b.start_time}`),
+              )
+              .map((activity) => (
+                <option key={activity.id} value={activity.id}>
+                  {dayLabel(activity.day, { day: "2-digit", month: "2-digit" })} · {activity.title}
+                </option>
+              ))}
           </select>
         </Field>
         <div className="form-grid">
@@ -616,9 +645,6 @@ export function ExpenseEditor({
             }}
           />
         </Field>
-        {row.activity_id !== null && (
-          <p className="text-sm text-muted-foreground">Vinculado a uma atividade do roteiro</p>
-        )}
         <div className="editor-footer">
           {expense.description !== "" && (
             <Button

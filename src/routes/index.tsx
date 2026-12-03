@@ -92,6 +92,20 @@ type Editor =
   | { kind: "packing"; row: PackingItem }
   | { kind: "settings" }
   | null;
+function linkedExpenseUpdates(activity: Activity, expenses: Array<Expense>): Array<Expense> {
+  const linked = expenses.filter((item) => item.activity_id === activity.id);
+  const useEstimate =
+    linked.length === 1 && activity.estimated_cost > 0 && chosenTotal(activity.menu) === 0;
+  return linked.flatMap((item) => {
+    const planned = useEstimate ? activity.estimated_cost : item.planned;
+    if (planned === item.planned && activity.day === item.day) {
+      return [];
+    }
+    return [
+      { ...item, planned, day: activity.day, paid: item.actual > 0 && item.actual >= planned },
+    ];
+  });
+}
 function Index(): ReactElement {
   const { data } = useSuspenseQuery(tripQuery);
   return (
@@ -269,6 +283,13 @@ function Dashboard({ data }: { data: TripData }): ReactElement {
     }
     try {
       await saveFn({ data: input });
+      if (input.kind === "activity" && previous !== undefined && previous !== null) {
+        await Promise.all(
+          linkedExpenseUpdates(input.row, previous.expenses).map((row) =>
+            saveFn({ data: { kind: "expense", row } }),
+          ),
+        );
+      }
       await client.invalidateQueries({ queryKey: ["trip"] });
       toast.success("Salvo na viagem");
       return true;
@@ -657,13 +678,14 @@ function Dashboard({ data }: { data: TripData }): ReactElement {
                       <p className="mt-3 text-xs text-primary">
                         Custo estimado: {currency(activity.estimated_cost)}
                       </p>
-                      {activity.reservation_required && (
+                      {data.expenses.some((expense) => expense.activity_id === activity.id) && (
                         <div className="mt-2 text-xs text-muted-foreground">
                           {data.expenses
                             .filter((expense) => expense.activity_id === activity.id)
                             .map((expense) => (
                               <p key={expense.id} className="mt-1">
-                                Já pago: {currency(expense.actual)} · Falta pagar:{" "}
+                                Previsto: {currency(expense.planned)} · Já pago:{" "}
+                                {currency(expense.actual)} · Falta pagar:{" "}
                                 {currency(paymentRemaining(expense))}
                               </p>
                             ))}
@@ -1205,6 +1227,7 @@ function Dashboard({ data }: { data: TripData }): ReactElement {
         <ExpenseEditor
           expense={editor.row}
           trip={data.trip}
+          activities={data.activities}
           save={save}
           remove={remove}
           close={() => {
