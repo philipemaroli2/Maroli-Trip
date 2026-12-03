@@ -302,6 +302,16 @@ export function ActivityEditor({
             }}
           />
         </Field>
+        <Field label="Link do cardápio digital">
+          <Input
+            type="url"
+            placeholder="https://"
+            value={row.menu_url}
+            onChange={(event) => {
+              setRow({ ...row, menu_url: event.target.value });
+            }}
+          />
+        </Field>
         <section className="editor-section">
           <h3>Coisas para levar</h3>
           {row.checklist.map((item) => (
