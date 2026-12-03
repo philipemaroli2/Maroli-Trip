@@ -128,24 +128,71 @@ function ActivityExpenses({
       },
     });
   }
+  const totalPlanned = payments.reduce((sum, item) => sum + item.planned, 0);
+  const totalPaid = payments.reduce((sum, item) => sum + item.actual, 0);
+  const totalMissing = payments.reduce((sum, item) => sum + paymentRemaining(item), 0);
   return (
     <section className="editor-section">
       <h3>Financeiro desta atividade</h3>
+      {payments.length > 0 && (
+        <div className="grid grid-cols-3 gap-2 rounded-lg bg-muted p-3 text-center">
+          <div>
+            <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Previsto</p>
+            <strong className="text-sm">{currency(totalPlanned)}</strong>
+          </div>
+          <div>
+            <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Pago</p>
+            <strong className="text-sm text-primary">{currency(totalPaid)}</strong>
+          </div>
+          <div>
+            <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Falta</p>
+            <strong className="text-sm">{currency(totalMissing)}</strong>
+          </div>
+        </div>
+      )}
       {payments.length === 0 && draft === null && (
-        <p className="text-xs text-muted-foreground">Nenhum gasto lançado para esta atividade.</p>
+        <p className="rounded-lg border border-dashed p-4 text-center text-sm text-muted-foreground">
+          Nenhum gasto lançado para esta atividade.
+        </p>
       )}
       {payments.map((expense) =>
         draft?.id === expense.id ? null : (
-          <div key={expense.id} className="min-w-0 border-b pb-3">
-            <p className="text-sm font-medium">{expense.description}</p>
-            <p className="mt-1 text-xs text-muted-foreground">
-              {expense.category} · Previsto: {currency(expense.planned)} · Já pago:{" "}
-              {currency(expense.actual)} · Falta pagar: {currency(paymentRemaining(expense))}
-            </p>
+          <article key={expense.id} className="grid gap-3 rounded-lg border bg-background p-4">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-sm font-semibold leading-snug">{expense.description}</p>
+                <p className="mt-0.5 text-xs text-muted-foreground">{expense.category}</p>
+              </div>
+              <span
+                className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-medium ${
+                  paymentStatus(expense) === "Pago"
+                    ? "bg-primary/10 text-primary"
+                    : "bg-muted text-muted-foreground"
+                }`}
+              >
+                {paymentStatus(expense)}
+              </span>
+            </div>
+            <dl className="grid grid-cols-3 gap-2 text-xs">
+              <div>
+                <dt className="text-muted-foreground">Previsto</dt>
+                <dd className="font-medium">{currency(expense.planned)}</dd>
+              </div>
+              <div>
+                <dt className="text-muted-foreground">Pago</dt>
+                <dd className="font-medium">{currency(expense.actual)}</dd>
+              </div>
+              <div>
+                <dt className="text-muted-foreground">Falta</dt>
+                <dd className="font-medium">{currency(paymentRemaining(expense))}</dd>
+              </div>
+            </dl>
             {expense.notes !== "" && (
-              <p className="mt-1 text-xs text-muted-foreground">{expense.notes}</p>
+              <p className="rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground">
+                {expense.notes}
+              </p>
             )}
-            <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center justify-between gap-2 border-t pt-3">
               <label className="check-line">
                 <input
                   type="checkbox"
@@ -169,13 +216,14 @@ function ActivityExpenses({
                 Editar
               </Button>
             </div>
-          </div>
+          </article>
         ),
       )}
       {draft === null ? (
         <Button
           type="button"
           variant="outline"
+          className="border-dashed"
           disabled={busy}
           onClick={() => {
             setDraft({
@@ -189,7 +237,10 @@ function ActivityExpenses({
           Adicionar gasto
         </Button>
       ) : (
-        <div className="grid gap-3">
+        <div className="grid gap-3 rounded-lg border-2 border-primary/30 bg-muted/40 p-4">
+          <h4 className="text-sm font-semibold text-primary">
+            {payments.some((item) => item.id === draft.id) ? "Editar gasto" : "Novo gasto"}
+          </h4>
           <Field label="Descrição">
             <Input
               onKeyDown={blockEnter}
@@ -208,8 +259,8 @@ function ActivityExpenses({
               setDraft({ ...draft, category });
             }}
           />
-          <div className="form-grid">
-            <Field label="Valor previsto (R$)">
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Previsto (R$)">
               <Input
                 onKeyDown={blockEnter}
                 type="number"
@@ -221,7 +272,7 @@ function ActivityExpenses({
                 }}
               />
             </Field>
-            <Field label="Valor pago (R$)">
+            <Field label="Pago (R$)">
               <Input
                 onKeyDown={blockEnter}
                 type="number"
@@ -234,18 +285,19 @@ function ActivityExpenses({
               />
             </Field>
           </div>
-          <Field label="Observação">
+          <Field label="Observação (opcional)">
             <Textarea
+              rows={2}
               value={draft.notes}
               onChange={(event) => {
                 setDraft({ ...draft, notes: event.target.value });
               }}
             />
           </Field>
-          <div className="flex justify-end gap-2">
+          <div className="grid grid-cols-2 gap-2 pt-1">
             <Button
               type="button"
-              variant="ghost"
+              variant="outline"
               disabled={busy}
               onClick={() => {
                 setDraft(null);
