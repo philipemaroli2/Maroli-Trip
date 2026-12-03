@@ -20,6 +20,7 @@ import {
   Pencil,
   Play,
   Plus,
+  Search,
   Settings2,
   Sun,
   Utensils,
@@ -94,6 +95,9 @@ type Editor =
   | { kind: "packing"; row: PackingItem }
   | { kind: "settings" }
   | null;
+function normalizeSearch(value: string): string {
+  return value.normalize("NFD").replaceAll(/\p{M}/gu, "").toLowerCase();
+}
 interface ActivityPlan {
   activity: Activity;
   writes: Array<Expense>;
@@ -253,6 +257,7 @@ function Dashboard({ data }: { data: TripData }): ReactElement {
   const [busy, setBusy] = useState(false);
   const [category, setCategory] = useState("Todas");
   const [status, setStatus] = useState("Todos");
+  const [query, setQuery] = useState("");
   const [today, setToday] = useState("");
   const client = useQueryClient();
   const saveFn = useServerFn(saveRecord);
@@ -401,6 +406,7 @@ function Dashboard({ data }: { data: TripData }): ReactElement {
   const visibleExpenses = data.expenses.filter(
     (expense) =>
       (category === "Todas" || expense.category === category) &&
+      normalizeSearch(expense.description).includes(normalizeSearch(query.trim())) &&
       (status === "Todos" ||
         (status === "Pagos"
           ? paymentStatus(expense) === "Pago"
@@ -933,6 +939,19 @@ function Dashboard({ data }: { data: TripData }): ReactElement {
             </div>
             <div className="finance-layout">
               <section>
+                <div className="relative mb-4">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                  <input
+                    type="search"
+                    aria-label="Pesquisar gastos pela descrição"
+                    placeholder="Pesquisar pela descrição (ex.: Santo Porco)"
+                    value={query}
+                    onChange={(event) => {
+                      setQuery(event.target.value);
+                    }}
+                    className="h-10 w-full rounded-md border bg-card pl-9 pr-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  />
+                </div>
                 <div className="filters">
                   <select
                     aria-label="Filtrar por categoria"
@@ -968,7 +987,11 @@ function Dashboard({ data }: { data: TripData }): ReactElement {
                   {visibleExpenses.length === 0 && (
                     <div className="empty-state">
                       <Wallet />
-                      <h3>Nenhum gasto nesta seleção</h3>
+                      <h3>
+                        {query.trim() === ""
+                          ? "Nenhum gasto nesta seleção"
+                          : `Nenhum gasto encontrado para “${query.trim()}”`}
+                      </h3>
                     </div>
                   )}
                   {visibleExpenses.map((expense) => (
