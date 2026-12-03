@@ -9,6 +9,7 @@ import {
   Check,
   CheckCheck,
   CircleCheck,
+  FileDown,
   Clock3,
   ExternalLink,
   Heart,
@@ -370,6 +371,15 @@ function Dashboard({ data }: { data: TripData }): ReactElement {
     await lockFn();
     client.setQueryData(["trip"], null);
   }
+  async function exportPdf(): Promise<void> {
+    try {
+      const { downloadItineraryPdf } = await import("@/lib/itinerary-pdf");
+      downloadItineraryPdf(data);
+      toast.success("PDF do roteiro gerado");
+    } catch {
+      toast.error("Não foi possível gerar o PDF. Tente novamente.");
+    }
+  }
   function backup(): void {
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
@@ -561,16 +571,28 @@ function Dashboard({ data }: { data: TripData }): ReactElement {
                   <h2>Nosso roteiro</h2>
                   <p>Um dia de cada vez, no nosso ritmo.</p>
                 </div>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => {
-                    setEditor({ kind: "settings" });
-                  }}
-                >
-                  <CalendarDays />
-                  Editar dias
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      void exportPdf();
+                    }}
+                  >
+                    <FileDown />
+                    Baixar roteiro em PDF
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      setEditor({ kind: "settings" });
+                    }}
+                  >
+                    <CalendarDays />
+                    Editar dias
+                  </Button>
+                </div>
               </div>
               <div className="day-selector">
                 {days.map((value, index) => (
