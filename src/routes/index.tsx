@@ -781,17 +781,32 @@ function Dashboard({ data }: { data: TripData }): ReactElement {
                         Custo estimado: {currency(activityCost(activity, data.expenses))}
                       </p>
                       {data.expenses.some((expense) => expense.activity_id === activity.id) && (
-                        <div className="mt-2 text-xs text-muted-foreground">
+                        <ul className="mt-2 grid gap-1.5">
                           {data.expenses
                             .filter((expense) => expense.activity_id === activity.id)
                             .map((expense) => (
-                              <p key={expense.id} className="mt-1">
-                                Previsto: {currency(expense.planned)} · Já pago:{" "}
-                                {currency(expense.actual)} · Falta pagar:{" "}
-                                {currency(paymentRemaining(expense))}
-                              </p>
+                              <li
+                                key={expense.id}
+                                className="flex items-start justify-between gap-3 rounded-md bg-muted/60 px-3 py-2 text-xs"
+                              >
+                                <span className="min-w-0">
+                                  <strong className="block text-sm font-medium text-foreground">
+                                    {expense.description}
+                                  </strong>
+                                  <span className="text-muted-foreground">
+                                    {expense.category} · {paymentStatus(expense)}
+                                  </span>
+                                </span>
+                                <span className="shrink-0 text-right text-muted-foreground">
+                                  <strong className="block text-sm font-medium text-foreground">
+                                    {currency(expense.planned)}
+                                  </strong>
+                                  Pago {currency(expense.actual)} · Falta{" "}
+                                  {currency(paymentRemaining(expense))}
+                                </span>
+                              </li>
                             ))}
-                        </div>
+                        </ul>
                       )}
                       {activity.notes !== "" && <p className="activity-notes">{activity.notes}</p>}
                       {activity.menu_url !== "" && (
