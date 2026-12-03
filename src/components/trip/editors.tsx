@@ -272,18 +272,16 @@ export function ActivityEditor({
                 </Button>
               </div>
             ))}
-            {payments.length === 0 && (
-              <Button
-                type="button"
-                variant="outline"
-                disabled={busy}
-                onClick={() => {
-                  void openPayment();
-                }}
-              >
-                Registrar pagamento
-              </Button>
-            )}
+            <Button
+              type="button"
+              variant="outline"
+              disabled={busy}
+              onClick={() => {
+                void openPayment();
+              }}
+            >
+              Registrar pagamento
+            </Button>
           </section>
         )}
         <Field label="Observações">
