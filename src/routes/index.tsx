@@ -787,10 +787,10 @@ function Dashboard({ data }: { data: TripData }): ReactElement {
                             .map((expense) => (
                               <li
                                 key={expense.id}
-                                className="flex items-start justify-between gap-3 rounded-md bg-muted/60 px-3 py-2 text-xs"
+                                className="flex items-start justify-between gap-3 rounded-md bg-muted/60 px-3 py-1.5 text-[11px]"
                               >
                                 <span className="min-w-0">
-                                  <strong className="block text-sm font-medium text-foreground">
+                                  <strong className="block text-xs font-medium text-foreground">
                                     {expense.description}
                                   </strong>
                                   <span className="text-muted-foreground">
@@ -798,7 +798,7 @@ function Dashboard({ data }: { data: TripData }): ReactElement {
                                   </span>
                                 </span>
                                 <span className="shrink-0 text-right text-muted-foreground">
-                                  <strong className="block text-sm font-medium text-foreground">
+                                  <strong className="block text-xs font-medium text-foreground">
                                     {currency(expense.planned)}
                                   </strong>
                                   Pago {currency(expense.actual)} · Falta{" "}
