@@ -48,7 +48,6 @@ import {
   currency,
   dayLabel,
   getDays,
-  chosenTotal,
   activityCost,
   activityExpense,
   linkedPlanned,
@@ -379,21 +378,6 @@ function Dashboard({ data }: { data: TripData }): ReactElement {
     anchor.download = "viagem-arraial-backup.json";
     anchor.click();
     URL.revokeObjectURL(url);
-  }
-  async function sendMenu(activity: Activity): Promise<void> {
-    const existing = data.expenses.find((expense) => expense.activity_id === activity.id);
-    const row = existing ?? blankExpense(activity.day);
-    await save({
-      kind: "expense",
-      row: {
-        ...row,
-        activity_id: activity.id,
-        description: activity.title,
-        category: "Alimentação",
-        day: activity.day,
-        planned: chosenTotal(activity.menu),
-      },
-    });
   }
   const total = financeTotals(data.expenses);
   const budget = budgetTotal(data.trip.budgets);
@@ -795,23 +779,6 @@ function Dashboard({ data }: { data: TripData }): ReactElement {
                               <strong>{currency(item.price)}</strong>
                             </div>
                           ))}
-                          <div className="menu-total">
-                            <span>
-                              Total escolhido{" "}
-                              <strong>{currency(chosenTotal(activity.menu))}</strong>
-                            </span>
-                            <Button
-                              variant="ghost"
-                              disabled={busy || chosenTotal(activity.menu) === 0}
-                              size="sm"
-                              onClick={() => {
-                                void sendMenu(activity);
-                              }}
-                            >
-                              Enviar ao financeiro
-                              <ArrowRight />
-                            </Button>
-                          </div>
                         </section>
                       )}
                       {activity.checklist.length > 0 && (
