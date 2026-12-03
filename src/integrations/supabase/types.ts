@@ -24,6 +24,7 @@ export type Database = {
           estimated_cost: number
           id: string
           location: string
+          location_url: string
           menu: NonNullable<Json>
           menu_url: string
           notes: string
@@ -45,6 +46,7 @@ export type Database = {
           estimated_cost?: number
           id: string
           location?: string
+          location_url?: string
           menu?: NonNullable<Json>
           menu_url?: string
           notes?: string
@@ -65,6 +67,7 @@ export type Database = {
           estimated_cost?: number
           id?: string
           location?: string
+          location_url?: string
           menu?: NonNullable<Json>
           menu_url?: string
           notes?: string

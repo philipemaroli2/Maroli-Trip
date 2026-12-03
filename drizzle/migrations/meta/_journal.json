@@ -15,6 +15,13 @@
       "when": 1796241380056,
       "tag": "0001_extend_trip_planning_details",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796303130730,
+      "tag": "0002_add_activity_location_link",
+      "breakpoints": true
     }
   ]
 }

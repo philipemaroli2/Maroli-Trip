@@ -56,6 +56,14 @@ export const activitySchema = z.object({
   start_time: z.string(),
   end_time: z.string(),
   location: z.string().max(1000),
+  location_url: z
+    .string()
+    .max(2000)
+    .default("")
+    .refine(
+      (value) => value === "" || /^https?:\/\//u.test(value),
+      "Use um link https:// ou http://",
+    ),
   reservation_required: z.boolean(),
   reservation_status: z.string(),
   reservation_note: z.string().max(3000),
@@ -169,6 +177,12 @@ export function paymentStatus(expense: Pick<Expense, "planned" | "actual" | "pai
   }
   return expense.paid ? "Pago" : "Pendente";
 }
+export function activityLocationUrl(activity: Pick<Activity, "location" | "location_url">): string {
+  if (activity.location_url !== "") {
+    return activity.location_url;
+  }
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(activity.location)}`;
+}
 export function currency(value: number): string {
   return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(value);
 }
@@ -197,6 +211,7 @@ export function blankActivity(day: string): Activity {
     start_time: "09:00",
     end_time: "10:00",
     location: "",
+    location_url: "",
     reservation_required: false,
     reservation_status: "Não precisa",
     reservation_note: "",

@@ -208,6 +208,17 @@ export function ActivityEditor({
             placeholder="Nome ou endereço"
           />
         </Field>
+        <Field label="Link correto do local (opcional)">
+          <Input
+            type="url"
+            inputMode="url"
+            value={row.location_url}
+            onChange={(event) => {
+              setRow({ ...row, location_url: event.target.value });
+            }}
+            placeholder="Cole aqui o link do Google Maps ou do local"
+          />
+        </Field>
         <label className="check-line">
           <input
             type="checkbox"

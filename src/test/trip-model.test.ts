@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { chosenTotal, financeTotals, getDays, tripSchema, expenseSchema } from "@/lib/trip-model";
+import {
+  activityLocationUrl,
+  chosenTotal,
+  financeTotals,
+  getDays,
+  tripSchema,
+  expenseSchema,
+} from "@/lib/trip-model";
 
 describe("Trip rules", () => {
   it("generates all six days from 17/12/2026 through 22/12/2026", () => {
@@ -46,5 +53,16 @@ describe("Trip rules", () => {
         revision: 1,
       }).end_date,
     ).toBe("2026-12-23");
+  });
+  it("uses the exact location link when one is provided", () => {
+    const exactLink = "https://maps.google.com/?q=-16.484,-39.065";
+    expect(activityLocationUrl({ location: "Villa Sunset", location_url: exactLink })).toBe(
+      exactLink,
+    );
+  });
+  it("falls back to a location search when no link is provided", () => {
+    expect(activityLocationUrl({ location: "Praia de Mucugê", location_url: "" })).toBe(
+      "https://www.google.com/maps/search/?api=1&query=Praia%20de%20Mucug%C3%AA",
+    );
   });
 });

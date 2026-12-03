@@ -42,6 +42,7 @@ import {
 } from "@/components/trip/editors";
 import { getTrip, unlockTrip, lockTrip, saveRecord, deleteRecord } from "@/lib/trip.functions";
 import {
+  activityLocationUrl,
   blankActivity,
   blankExpense,
   currency,
@@ -631,7 +632,7 @@ function Dashboard({ data }: { data: TripData }): ReactElement {
                       {activity.location !== "" && (
                         <a
                           className="activity-location"
-                          href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(activity.location)}`}
+                          href={activityLocationUrl(activity)}
                           target="_blank"
                           rel="noreferrer"
                         >
